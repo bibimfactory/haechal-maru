@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useScoreSubmit } from "@/lib/ranking";
 import ScoreNote from "@/components/social/ScoreNote";
 
@@ -63,6 +63,9 @@ export default function Minesweeper() {
   const [status, setStatus] = useState<Status>("ready");
   const [startedAt, setStartedAt] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const [flagMode, setFlagMode] = useState(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressed = useRef(false);
   const ranking = useScoreSubmit("minesweeper");
   const { start: startSession, finish } = ranking;
 
@@ -115,10 +118,39 @@ export default function Minesweeper() {
     }
   };
 
+  const toggleFlag = (i: number) => {
+    if (status !== "playing" || board[i].open) return;
+    setBoard((b) => b.map((c, j) => (j === i ? { ...c, flag: !c.flag } : c)));
+  };
+
   const flag = (e: React.MouseEvent, i: number) => {
     e.preventDefault();
-    if (status !== "playing" || board[i].open) return;
-    setBoard(board.map((c, j) => (j === i ? { ...c, flag: !c.flag } : c)));
+    // 터치에서 길게 누르면 contextmenu 도 함께 오므로, 이미 꽂았으면 무시
+    if (longPressed.current) return;
+    toggleFlag(i);
+  };
+
+  // 폰: 0.4초 길게 누르면 깃발
+  const pressStart = (i: number) => {
+    longPressed.current = false;
+    pressTimer.current = setTimeout(() => {
+      longPressed.current = true;
+      toggleFlag(i);
+      navigator.vibrate?.(30);
+    }, 400);
+  };
+  const pressEnd = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+
+  const tap = (i: number) => {
+    if (longPressed.current) {
+      longPressed.current = false;
+      return;
+    }
+    if (flagMode && status === "playing" && !board[i].open) return toggleFlag(i);
+    open(i);
   };
 
   const flags = board.filter((c) => c.flag).length;
@@ -135,18 +167,25 @@ export default function Minesweeper() {
           <button
             key={i}
             className={`mine-cell${c.open ? " open" : ""}${c.open && c.mine ? " boom" : ""}`}
-            onClick={() => open(i)}
+            onClick={() => tap(i)}
             onContextMenu={(e) => flag(e, i)}
+            onTouchStart={() => pressStart(i)}
+            onTouchEnd={pressEnd}
+            onTouchMove={pressEnd}
             style={c.open && c.near ? { color: NUM_COLORS[c.near] } : undefined}
           >
             {c.open ? (c.mine ? "💣" : c.near || "") : c.flag ? "🚩" : ""}
           </button>
         ))}
       </div>
+      <button className={`btn-ghost only-touch${flagMode ? " active" : ""}`} onClick={() => setFlagMode((m) => !m)}>
+        {flagMode ? "🚩 깃발 모드 켜짐" : "🚩 깃발 모드"}
+      </button>
       {status === "won" && <p className="big">성공! {(elapsed / 1000).toFixed(1)}초</p>}
       {status === "lost" && <p className="big">펑! 다시 해 볼까요?</p>}
       {status === "won" && <ScoreNote result={ranking.last} />}
-      <p className="hint">왼쪽 클릭으로 열고, 오른쪽 클릭으로 깃발을 꽂아요. 숫자 칸을 누르면 주변을 한 번에 열어요.</p>
+      <p className="hint only-mouse">왼쪽 클릭으로 열고, 오른쪽 클릭으로 깃발을 꽂아요. 숫자 칸을 누르면 주변을 한 번에 열어요.</p>
+      <p className="hint only-touch">탭해서 열고, 길게 누르거나 깃발 모드에서 탭하면 깃발을 꽂아요.</p>
     </div>
   );
 }
