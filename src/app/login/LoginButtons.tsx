@@ -28,8 +28,9 @@ export default function LoginButtons() {
 
   return (
     <div className="stack login-buttons">
-      <button className="btn-kakao" onClick={() => signIn("kakao")}>카카오로 시작하기</button>
-      <button className="btn-google" onClick={() => signIn("google")}>구글로 시작하기</button>
+      <button className="btn-kakao" onClick={() => signIn("kakao")}>카카오로 로그인</button>
+      <button className="btn-google" onClick={() => signIn("google")}>구글로 로그인</button>
+      <p className="hint">처음이라면 로그인할 때 자동으로 가입돼요. 따로 가입할 필요 없어요.</p>
       {(error || params.get("error")) && <p className="error">{error ?? "로그인에 실패했어요. 다시 시도해 주세요."}</p>}
     </div>
   );
