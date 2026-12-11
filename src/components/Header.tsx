@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { site } from "@/lib/site";
+import { features, site } from "@/lib/site";
+import AuthButton from "./auth/AuthButton";
 
 export default function Header() {
   const { tools, games, plaza } = site.sections;
@@ -11,7 +12,7 @@ export default function Header() {
         <Link href={games.href}>{games.label}</Link>
         <Link href={plaza.href} className="muted">{plaza.label}</Link>
       </nav>
-      {/* 로그인 버튼 자리: features.auth 를 켜면 여기에 붙여요 */}
+      {features.auth && <AuthButton />}
     </header>
   );
 }

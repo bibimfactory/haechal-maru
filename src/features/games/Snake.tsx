@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useScoreSubmit } from "@/lib/ranking";
+import ScoreNote from "@/components/social/ScoreNote";
 
 const SIZE = 20; // 칸 수
 const CELL = 20; // 칸 크기(px)
@@ -37,6 +39,8 @@ export default function Snake() {
   const [status, setStatus] = useState<Status>("ready");
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
+  const ranking = useScoreSubmit("snake");
+  const { start: startSession, finish } = ranking;
 
   useEffect(() => {
     setBest(Number(localStorage.getItem(BEST_KEY) ?? 0));
@@ -65,7 +69,8 @@ export default function Snake() {
     queued.current = [];
     setScore(0);
     setStatus("playing");
-  }, []);
+    startSession();
+  }, [startSession]);
 
   const turn = useCallback((d: Dir) => {
     const last = queued.current.at(-1) ?? game.current.dir;
@@ -102,13 +107,17 @@ export default function Snake() {
     return () => clearInterval(id);
   }, [status, draw]);
 
-  // 최고 점수 저장
+  // 게임이 끝나면 최고 점수 저장 + 랭킹 제출
   useEffect(() => {
-    if (status === "over" && score > best) {
+    if (status !== "over") return;
+    finish(score);
+    const prev = Number(localStorage.getItem(BEST_KEY) ?? 0);
+    if (score > prev) {
       setBest(score);
       localStorage.setItem(BEST_KEY, String(score));
     }
-  }, [status, score, best]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   // 키보드
   useEffect(() => {
@@ -159,6 +168,7 @@ export default function Snake() {
         <button onClick={() => turn(DIRS.ArrowDown)} className="down">▼</button>
         <button onClick={() => turn(DIRS.ArrowRight)} className="right">▶</button>
       </div>
+      {status === "over" && <ScoreNote result={ranking.last} />}
       <p className="hint">방향키나 WASD로 움직이고, 스페이스바로 멈춰요.</p>
     </div>
   );

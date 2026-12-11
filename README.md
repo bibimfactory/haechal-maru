@@ -2,8 +2,9 @@
 
 잠깐 딴짓하고 가는 마루. 미니게임과 작은 편의 도구를 모아 둔 쉼터 사이트예요.
 
-- **자투리** (`/tools/*`): 나이 계산기, 2진수·10진수 변환기
-- **하루노리** (`/games/*`): 지렁이 게임
+- **자투리** (`/tools/*`): 나이 계산기, 2진수·10진수 변환기, 디데이 계산기, 글자 수 세기, 랜덤 뽑기
+- **하루노리** (`/games/*`): 지렁이 게임, 지뢰찾기, 숫자 밀기 퍼즐, 속담 타자 (게임마다 랭킹)
+- **로그인·댓글** : 카카오·구글 로그인, 페이지마다 댓글
 - **어우러마당** (`/plaza`): 실시간 광장 (준비 중)
 
 ## 실행
@@ -38,12 +39,23 @@ src/
   lib/site.ts     사이트 이름, 메뉴 이름, 기능 스위치
 ```
 
+## 로그인·댓글·랭킹 (Supabase)
+
+1. Supabase 프로젝트의 **SQL Editor** 에 `supabase/migrations/0001_init.sql` 을 붙여 넣고 실행해요.
+2. `.env.example` 의 두 값을 `.env.local` 과 Vercel 환경 변수에 넣어요.
+3. Supabase **Authentication > Sign In / Providers** 에서 Kakao, Google 을 켜요.
+   카카오는 이메일을 받지 않으므로 **Allow users without an email** 을 켜요.
+4. Supabase **Authentication > URL Configuration** 의 Site URL 에 배포 주소를,
+   Redirect URLs 에 `https://<배포 주소>/auth/callback`, `http://localhost:3000/auth/callback` 을 넣어요.
+
+점수는 브라우저가 직접 저장할 수 없어요. 게임을 시작할 때 서버가 시각을 기록하고(`start_game`),
+끝날 때 제출된 점수가 걸린 시간과 맞는지 검사한 뒤에만 저장해요(`submit_score`).
+타자 게임은 맞게 친 글자 수만 받고 타수는 서버가 계산해요.
+
 ## 나중 단계를 위한 자리
 
 | 기능 | 붙일 곳 |
 | --- | --- |
-| 댓글 (Supabase) | `components/CommentsSlot.tsx`. 모든 도구·게임 페이지 아래에 이미 들어가 있고, `features.comments` 를 켜면 그려져요. `(category, slug)` 를 키로 쓰면 돼요. |
-| 로그인 (Supabase) | `components/Header.tsx` 의 로그인 버튼 자리, `app/layout.tsx` 의 전역 Provider 자리 |
 | 어우러마당 (Colyseus/Socket.IO) | `app/plaza/page.tsx`. 실시간 서버는 이 저장소 밖에 따로 두고 `NEXT_PUBLIC_PLAZA_SERVER_URL` 로 접속해요. |
 
 필요한 환경 변수는 `.env.example` 에 적어 두었어요.
