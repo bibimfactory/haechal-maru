@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findEntry, type Category } from "@/registry";
-import { site } from "@/lib/site";
+import { features, site } from "@/lib/site";
 import CommentsSlot from "./CommentsSlot";
+import Leaderboard from "./social/Leaderboard";
 
 export default function EntryPage({ category, slug }: { category: Category; slug: string }) {
   const entry = findEntry(category, slug);
@@ -15,6 +16,7 @@ export default function EntryPage({ category, slug }: { category: Category; slug
       <h1>{entry.emoji} {entry.title}</h1>
       <p className="lead">{entry.description}</p>
       <div className="panel"><Component /></div>
+      {features.ranking && entry.ranking && <Leaderboard {...entry.ranking} />}
       {entry.allowComments !== false && <CommentsSlot category={category} slug={entry.slug} />}
     </main>
   );

@@ -1,3 +1,5 @@
+import { supabaseEnabled } from "./supabase/env";
+
 /** 사이트 전체에서 쓰는 이름과 메뉴. 메뉴 이름을 바꾸려면 여기만 고치면 돼요. */
 export const site = {
   name: "해찰마루",
@@ -10,13 +12,12 @@ export const site = {
 } as const;
 
 /**
- * 나중 단계 기능을 켜고 끄는 스위치.
- * 해당 기능을 구현하면서 true로 바꿔요.
+ * 기능 스위치. 로그인·댓글·랭킹은 Supabase 환경 변수가 있으면 자동으로 켜져요.
  */
 export const features = {
-  /** Supabase 댓글·로그인 */
-  comments: false,
-  auth: false,
-  /** 실시간 광장 (별도 서버) */
+  auth: supabaseEnabled,
+  comments: supabaseEnabled,
+  ranking: supabaseEnabled,
+  /** 실시간 광장 (4단계) */
   plaza: false,
 } as const;
