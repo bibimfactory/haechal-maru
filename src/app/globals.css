@@ -150,3 +150,12 @@ button:disabled { opacity: .5; cursor: default; }
 .typing-target .bad { color: var(--danger); text-decoration: underline; }
 .typing-input { font: inherit; font-size: 1.2rem; padding: 12px; border: 2px solid var(--line); border-radius: 10px; }
 .typing-input:focus { outline: none; border-color: var(--accent); }
+
+.prose h2 { font-size: 1.15rem; margin-top: 28px; }
+.prose ul { padding-left: 20px; }
+.footer a { color: var(--muted); }
+.records { margin-top: 32px; }
+.records table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.records th, .records td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.records th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.records tr:last-child td { border-bottom: none; }
