@@ -79,13 +79,15 @@ export default function Typing() {
       startSession();
     }
     setTyped(value);
+    // 문장을 정확히 다 치면 Enter 없이 다음 줄로 (폰 키보드 배려)
+    if (value === list[index]) submitLine(value);
   };
 
-  const submitLine = () => {
-    if (status !== "playing" || !typed) return;
+  const submitLine = (value = typed) => {
+    if (status !== "playing" || !value) return;
     const target = list[index];
-    const c = correct + countCorrect(target, typed);
-    const t = total + Math.max(target.length, typed.length);
+    const c = correct + countCorrect(target, value);
+    const t = total + Math.max(target.length, value.length);
     setCorrect(c);
     setTotal(t);
     setTyped("");
@@ -129,10 +131,14 @@ export default function Typing() {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) submitLine();
             }}
             onPaste={(e) => e.preventDefault()}
-            placeholder="위 문장을 따라 치고 Enter"
+            placeholder="위 문장을 따라 쳐요"
+            enterKeyHint="next"
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
             spellCheck={false}
           />
+          <button className="btn-ghost" onClick={() => submitLine()} disabled={!typed}>다음 줄</button>
         </>
       )}
 
@@ -143,7 +149,7 @@ export default function Typing() {
           <button onClick={begin}>다시 하기</button>
         </>
       )}
-      <p className="hint">타수는 1분 동안 맞게 친 글자 수예요. 붙여 넣기는 막혀 있어요.</p>
+      <p className="hint">문장을 똑같이 치면 자동으로 다음 줄로 넘어가요. 틀린 채로 넘기려면 Enter나 다음 줄 버튼을 눌러요. 타수는 1분 동안 맞게 친 글자 수예요.</p>
     </div>
   );
 }

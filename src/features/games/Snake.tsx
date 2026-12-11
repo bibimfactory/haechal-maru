@@ -36,6 +36,7 @@ export default function Snake() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const game = useRef(initial());
   const queued = useRef<Dir[]>([]);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [status, setStatus] = useState<Status>("ready");
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
@@ -141,7 +142,7 @@ export default function Snake() {
   }, [status, start, turn]);
 
   const message =
-    status === "ready" ? "스페이스바나 시작 버튼을 눌러요" :
+    status === "ready" ? "시작 버튼을 눌러요" :
     status === "paused" ? "잠깐 멈춤" :
     status === "over" ? `끝! ${score}점` : null;
 
@@ -151,7 +152,25 @@ export default function Snake() {
         <span>점수 <b>{score}</b></span>
         <span>최고 <b>{best}</b></span>
       </div>
-      <div className="snake-board">
+      <div
+        className="snake-board"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          touchStart.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchMove={(e) => {
+          // 판 위에서 밀면 바로 방향을 바꾸고, 다음 밀기를 위해 기준점을 옮겨요
+          const s0 = touchStart.current;
+          if (!s0 || status !== "playing") return;
+          const t = e.touches[0];
+          const dx = t.clientX - s0.x;
+          const dy = t.clientY - s0.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+          turn(Math.abs(dx) > Math.abs(dy) ? DIRS[dx > 0 ? "ArrowRight" : "ArrowLeft"] : DIRS[dy > 0 ? "ArrowDown" : "ArrowUp"]);
+          touchStart.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={() => (touchStart.current = null)}
+      >
         <canvas ref={canvasRef} width={SIZE * CELL} height={SIZE * CELL} />
         {message && (
           <div className="snake-overlay">
@@ -169,7 +188,8 @@ export default function Snake() {
         <button onClick={() => turn(DIRS.ArrowRight)} className="right">▶</button>
       </div>
       {status === "over" && <ScoreNote result={ranking.last} />}
-      <p className="hint">방향키나 WASD로 움직이고, 스페이스바로 멈춰요.</p>
+      <p className="hint only-mouse">방향키나 WASD로 움직이고, 스페이스바로 멈춰요.</p>
+      <p className="hint only-touch">게임판을 밀거나 아래 버튼으로 움직여요.</p>
     </div>
   );
 }
