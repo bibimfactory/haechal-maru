@@ -24,8 +24,9 @@ export default function MyPage() {
     const value = nickname.trim();
     if (!sb || !profile) return;
     if (value.length < 2 || value.length > 12) return setMessage("닉네임은 2~12자로 정해 주세요.");
-    const { error } = await sb.from("profiles").update({ nickname: value }).eq("id", profile.id);
+    const { data, error } = await sb.from("profiles").update({ nickname: value }).eq("id", profile.id).select("id");
     if (error) return setMessage(error.code === "23505" ? "이미 누가 쓰는 닉네임이에요." : "저장하지 못했어요.");
+    if (!data?.length) return setMessage("저장하지 못했어요. 다시 로그인해 주세요.");
     setProfile({ ...profile, nickname: value });
     setMessage("저장했어요!");
   };
