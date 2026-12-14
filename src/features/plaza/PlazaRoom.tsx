@@ -36,6 +36,8 @@ export default function PlazaRoom({
   const [draft, setDraft] = useState("");
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [now, setNow] = useState(() => Date.now());
+  const [history, setHistory] = useState(false);
+  const historyEnd = useRef<HTMLLIElement>(null);
 
   function openChat() {
     typingRef.current = true;
@@ -48,8 +50,13 @@ export default function PlazaRoom({
     input.current?.blur();
   }
   function push(line: Omit<ChatLine, "id" | "at">) {
-    setLines((ls) => [...ls.slice(-29), { ...line, id: ++lineId, at: Date.now() }]);
+    setLines((ls) => [...ls.slice(-199), { ...line, id: ++lineId, at: Date.now() }]);
   }
+
+  // 기록창을 열면 맨 아래(최신)로
+  useEffect(() => {
+    if (history) historyEnd.current?.scrollIntoView({ block: "end" });
+  }, [history, lines]);
 
   // 오래된 채팅을 흐리게 하려고 1초마다 시계를 갱신
   useEffect(() => {
@@ -149,6 +156,7 @@ export default function PlazaRoom({
     // 키보드: 방향키 이동, 엔터 채팅
     const onKeyDown = (e: KeyboardEvent) => {
       if (typingRef.current) return; // 입력창이 직접 처리
+      if (e.key === "Escape") setHistory(false);
       if (e.key in KEYS) {
         held.add(e.key);
         e.preventDefault();
@@ -242,7 +250,7 @@ export default function PlazaRoom({
     <div ref={stage} className={`plaza-stage${immersive ? " immersive" : ""}`}>
       <canvas ref={canvas} className="plaza-canvas" />
 
-      <ul className="plaza-log" aria-live="polite">
+      <ul className="plaza-log" aria-live="polite" hidden={history}>
         {lines.slice(-8).map((l) => (
           <li key={l.id} className={`${l.sys ? "sys" : ""}${!typing && now - l.at > FADE_AFTER ? " old" : ""}`}>
             {l.sys ? l.text : <><b>{l.nick}</b> {l.text}</>}
@@ -251,9 +259,31 @@ export default function PlazaRoom({
       </ul>
 
       <div className="plaza-top">
+        <button type="button" className="plaza-pill" onClick={() => setHistory((h) => !h)} aria-pressed={history}>
+          📜 기록
+        </button>
         <span className="plaza-count" title="지금 마당에 있는 사람">👥 {count}</span>
         <button type="button" className="plaza-exit" onClick={onExit}>나가기</button>
       </div>
+
+      {history && (
+        <div className="plaza-history" role="dialog" aria-label="채팅 기록">
+          <div className="plaza-history-head">
+            <b>채팅 기록</b>
+            <button type="button" onClick={() => setHistory(false)} aria-label="기록 닫기">✕</button>
+          </div>
+          <ul>
+            {lines.length === 0 && <li className="sys">아직 대화가 없어요.</li>}
+            {lines.map((l) => (
+              <li key={l.id} className={l.sys ? "sys" : ""}>
+                <time>{new Date(l.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</time>
+                {l.sys ? l.text : <><b>{l.nick}</b> {l.text}</>}
+              </li>
+            ))}
+            <li ref={historyEnd} aria-hidden className="plaza-history-end" />
+          </ul>
+        </div>
+      )}
 
       {status !== "on" && (
         <div className="plaza-status">
@@ -267,7 +297,11 @@ export default function PlazaRoom({
           onSubmit={(e) => {
             e.preventDefault();
             sendChat.current(draft);
-            closeChat();
+            // 모바일은 키보드를 다시 띄우기 번거로우니 입력창을 열어 둬요
+            if (immersive) {
+              setDraft("");
+              input.current?.focus();
+            } else closeChat();
           }}
         >
           <input
@@ -284,6 +318,9 @@ export default function PlazaRoom({
             onBlur={() => !draft && closeChat()}
           />
           <button type="submit" className="only-touch">보내기</button>
+          {immersive && (
+            <button type="button" className="plaza-chat-close" onClick={closeChat} aria-label="채팅 닫기">✕</button>
+          )}
         </form>
       ) : (
         <p className="plaza-help only-mouse">방향키로 움직이고, 엔터로 채팅해요</p>
