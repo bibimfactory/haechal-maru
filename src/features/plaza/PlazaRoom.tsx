@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import Joystick from "./Joystick";
-import { colorFor, drawAvatar, drawGround, drawTrees, moveWithin, SPEED, spawnPoint, WORLD } from "./world";
+import {
+  colorFor, drawAvatar, drawBubble, drawEmote, drawGround, drawTrees, EMOTE_MS, moveWithin, SPEED, spawnPoint, WORLD,
+} from "./world";
 
 interface Avatar { nick: string; color: string; x: number; y: number; tx: number; ty: number; dir: number }
 interface Meta { nick: string; color: string; x: number; y: number }
@@ -18,6 +20,11 @@ const KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
 };
 
+/** 이모티콘. PC는 숫자키 1~6 으로도 보내요 */
+export const EMOTES = ["👋", "😂", "❤️", "👍", "😮", "😢"];
+const BUBBLE_MS = 5000;
+const BUBBLE_PREF = "plaza-bubbles";
+
 let lineId = 0;
 
 export default function PlazaRoom({
@@ -29,6 +36,8 @@ export default function PlazaRoom({
   const stick = useRef({ x: 0, y: 0 });
   const typingRef = useRef(false);
   const sendChat = useRef<(text: string) => void>(() => {});
+  const sendEmote = useRef<(e: string) => void>(() => {});
+  const bubblesOn = useRef(true);
 
   const [status, setStatus] = useState<"connecting" | "on" | "error">("connecting");
   const [count, setCount] = useState(1);
@@ -38,6 +47,21 @@ export default function PlazaRoom({
   const [now, setNow] = useState(() => Date.now());
   const [history, setHistory] = useState(false);
   const historyEnd = useRef<HTMLLIElement>(null);
+  const [palette, setPalette] = useState(false);
+  const [bubbles, setBubbles] = useState(true);
+
+  // 말풍선 켜기/끄기는 기기에 기억해요
+  useEffect(() => {
+    const on = localStorage.getItem(BUBBLE_PREF) !== "off";
+    bubblesOn.current = on;
+    setBubbles(on);
+  }, []);
+  function toggleBubbles() {
+    const on = !bubblesOn.current;
+    bubblesOn.current = on;
+    setBubbles(on);
+    localStorage.setItem(BUBBLE_PREF, on ? "on" : "off");
+  }
 
   function openChat() {
     typingRef.current = true;
@@ -78,6 +102,10 @@ export default function PlazaRoom({
     let lastSent = 0;
     let movedSinceSend = false;
     let lastChat = 0;
+    let lastEmote = 0;
+    /** 머리 위 표시: 말풍선과 이모티콘. 내 것은 "me" 키 */
+    const said = new Map<string, { text: string; until: number }>();
+    const emoted = new Map<string, { e: string; at: number }>();
 
     const ch: RealtimeChannel = sb.channel(CHANNEL, {
       config: { broadcast: { self: false }, presence: { key } },
@@ -97,6 +125,15 @@ export default function PlazaRoom({
       lastChat = Date.now();
       ch.send({ type: "broadcast", event: "chat", payload: { k: key, nick, text } });
       push({ nick, text });
+      said.set("me", { text, until: performance.now() + BUBBLE_MS });
+    };
+
+    sendEmote.current = (e: string) => {
+      if (!joined || !EMOTES.includes(e)) return;
+      if (Date.now() - lastEmote < 400) return;
+      lastEmote = Date.now();
+      ch.send({ type: "broadcast", event: "emote", payload: { k: key, e } });
+      emoted.set("me", { e, at: performance.now() });
     };
 
     const upsert = (k: string, m: Meta) => {
@@ -140,7 +177,13 @@ export default function PlazaRoom({
     });
     ch.on("broadcast", { event: "chat" }, ({ payload }) => {
       const text = String(payload.text ?? "").slice(0, CHAT_MAX);
-      if (text) push({ nick: String(payload.nick ?? "?").slice(0, 12), text });
+      if (!text) return;
+      push({ nick: String(payload.nick ?? "?").slice(0, 12), text });
+      if (others.has(payload.k)) said.set(payload.k, { text, until: performance.now() + BUBBLE_MS });
+    });
+    ch.on("broadcast", { event: "emote" }, ({ payload }) => {
+      const e = String(payload.e ?? "");
+      if (EMOTES.includes(e) && others.has(payload.k)) emoted.set(payload.k, { e, at: performance.now() });
     });
     ch.subscribe(async (s) => {
       if (s === "SUBSCRIBED") {
@@ -156,7 +199,15 @@ export default function PlazaRoom({
     // 키보드: 방향키 이동, 엔터 채팅
     const onKeyDown = (e: KeyboardEvent) => {
       if (typingRef.current) return; // 입력창이 직접 처리
-      if (e.key === "Escape") setHistory(false);
+      if (e.key === "Escape") {
+        setHistory(false);
+        setPalette(false);
+      }
+      const n = Number(e.key);
+      if (n >= 1 && n <= EMOTES.length && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        sendEmote.current(EMOTES[n - 1]);
+        return;
+      }
       if (e.key in KEYS) {
         held.add(e.key);
         e.preventDefault();
@@ -225,11 +276,22 @@ export default function PlazaRoom({
       g.fillRect(0, 0, cv.width, cv.height);
       g.setTransform(dpr * zoom, 0, 0, dpr * zoom, -cx * dpr * zoom, -cy * dpr * zoom);
       drawGround(g);
-      const all = [...others.values()].map((a) => ({ a, me: false }));
-      all.push({ a: { ...me, nick, color, tx: me.x, ty: me.y }, me: true });
+      const all = [...others.entries()].map(([k, a]) => ({ k, a, me: false }));
+      all.push({ k: "me", a: { ...me, nick, color, tx: me.x, ty: me.y }, me: true });
       all.sort((p, q) => p.a.y - q.a.y);
       for (const { a, me: mine } of all) drawAvatar(g, a, mine);
       drawTrees(g);
+      // 말풍선과 이모티콘은 나무보다 위에
+      for (const { k, a } of all) {
+        const b = said.get(k);
+        let top = a.y - 22;
+        if (b && t < b.until) {
+          if (bubblesOn.current) top = drawBubble(g, a.x, top, b.text);
+        } else if (b) said.delete(k);
+        const em = emoted.get(k);
+        if (em && t - em.at < EMOTE_MS) drawEmote(g, a.x, top, em.e, (t - em.at) / EMOTE_MS);
+        else if (em) emoted.delete(k);
+      }
 
       raf = requestAnimationFrame(frame);
     };
@@ -242,6 +304,7 @@ export default function PlazaRoom({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       sendChat.current = () => {};
+      sendEmote.current = () => {};
       sb.removeChannel(ch);
     };
   }, [userId, nick]);
@@ -259,6 +322,9 @@ export default function PlazaRoom({
       </ul>
 
       <div className="plaza-top">
+        <button type="button" className="plaza-pill bubble-toggle" onClick={toggleBubbles} aria-pressed={bubbles} title="캐릭터 위 말풍선 켜기/끄기">
+          💭<span className="plaza-pill-label"> 말풍선</span>
+        </button>
         <button type="button" className="plaza-pill" onClick={() => setHistory((h) => !h)} aria-pressed={history}>
           📜 기록
         </button>
@@ -323,7 +389,30 @@ export default function PlazaRoom({
           )}
         </form>
       ) : (
-        <p className="plaza-help only-mouse">방향키로 움직이고, 엔터로 채팅해요</p>
+        <p className="plaza-help only-mouse">방향키로 움직이고, 엔터로 채팅, 숫자 1~6 이모티콘</p>
+      )}
+
+      {!typing && (
+        <div className="plaza-emotes">
+          {palette && (
+            <div className="plaza-palette">
+              {EMOTES.map((e, i) => (
+                <button key={e} type="button" onClick={() => sendEmote.current(e)} title={`${e} (숫자 ${i + 1})`}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            className="plaza-emote-toggle"
+            onClick={() => setPalette((p) => !p)}
+            aria-pressed={palette}
+            aria-label="이모티콘"
+          >
+            {palette ? "✕" : "😊"}
+          </button>
+        </div>
       )}
 
       {immersive && (

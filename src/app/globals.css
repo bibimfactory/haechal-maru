@@ -241,6 +241,28 @@ body.plaza-lock { overflow: hidden; overscroll-behavior: none; }
   padding: 5px 12px; border-radius: 999px; border: none; background: rgba(255,255,255,.85); color: var(--text);
 }
 .plaza-pill[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.plaza-pill.bubble-toggle[aria-pressed="false"] { opacity: .6; text-decoration: line-through; }
+.plaza-emotes {
+  position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+.plaza-emote-toggle {
+  width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 1.4rem;
+  background: rgba(255,255,255,.92); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.2);
+}
+.plaza-palette {
+  display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; padding: 8px;
+  border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 4px 14px rgba(0,0,0,.2);
+}
+.plaza-palette button {
+  width: 44px; height: 44px; padding: 0; font-size: 1.5rem; border-radius: 10px; background: transparent;
+}
+.plaza-palette button:active { background: var(--accent-soft); }
+/* 모바일: 말하기 버튼 위에 이모티콘 */
+.plaza-stage.immersive .plaza-emotes {
+  right: calc(24px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom));
+}
+.plaza-stage.immersive .plaza-emote-toggle { width: 54px; height: 54px; }
+@media (max-width: 420px) { .plaza-pill-label { display: none; } }
 .plaza-chat-close { background: rgba(43,36,32,.85) !important; padding: 0 14px !important; }
 .plaza-history {
   position: absolute; top: 54px; left: 10px; bottom: 10px; width: min(92%, 380px);
@@ -319,4 +341,5 @@ body.plaza-lock { overflow: hidden; overscroll-behavior: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .plaza-stick { width: 108px; height: 108px; bottom: calc(16px + env(safe-area-inset-bottom)); }
   .plaza-talk { bottom: calc(30px + env(safe-area-inset-bottom)); }
+  .plaza-stage.immersive .plaza-emotes { right: calc(170px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); }
 }
