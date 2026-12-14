@@ -5,7 +5,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import Joystick from "./Joystick";
 import {
-  colorFor, drawAvatar, drawBubble, drawEmote, drawGround, drawTrees, EMOTE_MS, headTop, moveWithin, SPEED, spawnPoint, WORLD,
+  colorFor, drawAvatar, drawBubble, drawEmote, drawGround, EMOTE_MS, headTop, moveWithin, sceneObjects, SPEED, spawnPoint, WORLD,
 } from "./world";
 import { avatarSheet, defaultAvatar, loadAvatarParts, sanitizeAvatar, walkFrame, type AvatarConfig } from "./avatar";
 
@@ -294,11 +294,16 @@ export default function PlazaRoom({
       drawGround(g);
       const all = [...others.entries()].map(([k, a]) => ({ k, a, me: false }));
       all.push({ k: "me", a: { ...me, nick, color, tx: me.x, ty: me.y, av: myAv }, me: true });
-      all.sort((p, q) => p.a.y - q.a.y);
+      // 캐릭터와 사물을 발 위치 순서로: 나무 뒤로 가면 가려지고, 앞으로 오면 나무를 가려요
+      const scene: { y: number; draw: () => void }[] = sceneObjects.map((o) => ({ y: o.y, draw: () => o.draw(g) }));
       for (const { a, me: mine } of all) {
-        drawAvatar(g, { ...a, sheet: avatarSheet(a.av), frame: walkFrame(a.walk, a.moving) }, mine);
+        scene.push({
+          y: a.y + 8, // 캐릭터 (x, y) 는 발보다 살짝 위
+          draw: () => drawAvatar(g, { ...a, sheet: avatarSheet(a.av), frame: walkFrame(a.walk, a.moving) }, mine),
+        });
       }
-      drawTrees(g);
+      scene.sort((p, q) => p.y - q.y);
+      for (const it of scene) it.draw();
       // 말풍선과 이모티콘은 나무보다 위에
       for (const { k, a } of all) {
         const b = said.get(k);
