@@ -5,11 +5,15 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import Joystick from "./Joystick";
 import {
-  colorFor, drawAvatar, drawBubble, drawEmote, drawGround, drawTrees, EMOTE_MS, moveWithin, SPEED, spawnPoint, WORLD,
+  colorFor, drawAvatar, drawBubble, drawEmote, drawGround, drawTrees, EMOTE_MS, headTop, moveWithin, SPEED, spawnPoint, WORLD,
 } from "./world";
+import { avatarSheet, defaultAvatar, loadAvatarParts, sanitizeAvatar, walkFrame, type AvatarConfig } from "./avatar";
 
-interface Avatar { nick: string; color: string; x: number; y: number; tx: number; ty: number; dir: number }
-interface Meta { nick: string; color: string; x: number; y: number }
+interface Avatar {
+  nick: string; color: string; x: number; y: number; tx: number; ty: number; dir: number;
+  av: AvatarConfig; walk: number; moving: boolean;
+}
+interface Meta { nick: string; color: string; x: number; y: number; av?: AvatarConfig }
 interface ChatLine { id: number; nick: string; text: string; sys?: boolean; at: number }
 
 const CHANNEL = "plaza:main";
@@ -94,7 +98,9 @@ export default function PlazaRoom({
     if (!sb) return;
     const key = `${userId}:${Math.random().toString(36).slice(2, 8)}`;
     const color = colorFor(userId);
-    const me = { ...spawnPoint(), dir: Math.PI / 2 };
+    const myAv = defaultAvatar(userId);
+    const me = { ...spawnPoint(), dir: Math.PI / 2, walk: 0, moving: false };
+    loadAvatarParts().catch(() => {}); // 못 불러오면 동그라미로 그려요
     const others = new Map<string, Avatar>();
     const held = new Set<string>();
     let synced = false;
@@ -142,7 +148,8 @@ export default function PlazaRoom({
         a.nick = m.nick;
         return;
       }
-      others.set(k, { nick: m.nick, color: m.color, x: m.x, y: m.y, tx: m.x, ty: m.y, dir: Math.PI / 2 });
+      const av = sanitizeAvatar(m.av, defaultAvatar(k.split(":")[0]));
+      others.set(k, { nick: m.nick, color: m.color, x: m.x, y: m.y, tx: m.x, ty: m.y, dir: Math.PI / 2, av, walk: 0, moving: false });
     };
 
     ch.on("presence", { event: "sync" }, () => {
@@ -188,7 +195,7 @@ export default function PlazaRoom({
     ch.subscribe(async (s) => {
       if (s === "SUBSCRIBED") {
         joined = true;
-        await ch.track({ nick, color, x: Math.round(me.x), y: Math.round(me.y) } satisfies Meta);
+        await ch.track({ nick, color, x: Math.round(me.x), y: Math.round(me.y), av: myAv } satisfies Meta);
         setStatus("on");
         sendPos();
       } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") {
@@ -248,10 +255,14 @@ export default function PlazaRoom({
       let ix = stick.current.x, iy = stick.current.y;
       if (!typingRef.current) for (const k of held) { ix += KEYS[k][0]; iy += KEYS[k][1]; }
       const len = Math.hypot(ix, iy);
+      me.moving = false;
       if (len > 0.01) {
         const s = Math.min(len, 1) / len;
         const next = moveWithin(me.x, me.y, ix * s * SPEED * dt, iy * s * SPEED * dt);
-        if (next.x !== me.x || next.y !== me.y) movedSinceSend = true;
+        if (next.x !== me.x || next.y !== me.y) {
+          movedSinceSend = true;
+          me.moving = true;
+        }
         me.x = next.x;
         me.y = next.y;
         me.dir = Math.atan2(iy, ix);
@@ -261,9 +272,12 @@ export default function PlazaRoom({
       // 다른 사람은 받은 위치까지 부드럽게
       const k = Math.min(1, dt * 12);
       for (const a of others.values()) {
+        a.moving = Math.hypot(a.tx - a.x, a.ty - a.y) > 0.8;
         a.x += (a.tx - a.x) * k;
         a.y += (a.ty - a.y) * k;
+        a.walk = a.moving ? a.walk + dt : 0;
       }
+      me.walk = me.moving ? me.walk + dt : 0;
 
       // 카메라: 작은 화면은 살짝 멀리서 봐요
       const zoom = Math.max(0.7, Math.min(1, Math.min(vw, vh) / 560));
@@ -275,16 +289,19 @@ export default function PlazaRoom({
       g.fillStyle = "#6f8f55";
       g.fillRect(0, 0, cv.width, cv.height);
       g.setTransform(dpr * zoom, 0, 0, dpr * zoom, -cx * dpr * zoom, -cy * dpr * zoom);
+      g.imageSmoothingEnabled = false; // 도트가 뭉개지지 않게
       drawGround(g);
       const all = [...others.entries()].map(([k, a]) => ({ k, a, me: false }));
-      all.push({ k: "me", a: { ...me, nick, color, tx: me.x, ty: me.y }, me: true });
+      all.push({ k: "me", a: { ...me, nick, color, tx: me.x, ty: me.y, av: myAv }, me: true });
       all.sort((p, q) => p.a.y - q.a.y);
-      for (const { a, me: mine } of all) drawAvatar(g, a, mine);
+      for (const { a, me: mine } of all) {
+        drawAvatar(g, { ...a, sheet: avatarSheet(a.av), frame: walkFrame(a.walk, a.moving) }, mine);
+      }
       drawTrees(g);
       // 말풍선과 이모티콘은 나무보다 위에
       for (const { k, a } of all) {
         const b = said.get(k);
-        let top = a.y - 22;
+        let top = headTop(a.y);
         if (b && t < b.until) {
           if (bubblesOn.current) top = drawBubble(g, a.x, top, b.text);
         } else if (b) said.delete(k);
