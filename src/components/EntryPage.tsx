@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { findEntry, type Category } from "@/registry";
 import { features, site } from "@/lib/site";
 import CommentsSlot from "./CommentsSlot";
@@ -9,6 +9,7 @@ export default function EntryPage({ category, slug }: { category: Category; slug
   const entry = findEntry(category, slug);
   if (!entry) notFound();
   const section = site.sections[category];
+  if (!section.enabled) redirect(site.sections.plaza.href);
   const Component = entry.component;
   return (
     <main className="container">
