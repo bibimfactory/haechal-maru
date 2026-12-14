@@ -10,7 +10,7 @@ export default function Header() {
       <nav className="nav">
         <Link href={tools.href}>{tools.label}</Link>
         <Link href={games.href}>{games.label}</Link>
-        <Link href={plaza.href} className="muted">{plaza.label}</Link>
+        <Link href={plaza.href}>{plaza.label}</Link>
       </nav>
       {features.auth && <AuthButton />}
     </header>
