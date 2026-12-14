@@ -346,7 +346,17 @@ body.plaza-lock { overflow: hidden; overscroll-behavior: none; }
 
 /* ===== 캐릭터 꾸미기 ===== */
 .avatar-editor { margin-top: 24px; }
-.avatar-editor h2 { margin-top: 0; }
+.avatar-editor h2 { margin: 0; }
+.avatar-editor-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.avatar-editor-close { font: inherit; border: none; background: none; color: var(--text); cursor: pointer; font-size: 1.1rem; padding: 2px 8px; }
+/* 마당 안 꾸미기 창 */
+.plaza-dress {
+  position: absolute; top: 54px; right: 10px; bottom: 10px; width: min(calc(100% - 20px), 560px);
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; z-index: 3;
+  border-radius: 12px; background: rgba(255,255,255,.97); box-shadow: 0 4px 18px rgba(0,0,0,.2);
+}
+.plaza-dress .avatar-editor { margin: 0; padding: 14px 16px; }
+.plaza-dress .avatar-editor h2 { font-size: 1.1rem; }
 .avatar-editor-body { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 .avatar-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .avatar-preview canvas {
@@ -368,4 +378,8 @@ body.plaza-lock { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 560px) {
   .avatar-editor-body { flex-direction: column; align-items: stretch; }
   .avatar-preview canvas { width: 160px; height: 240px; }
+}
+.plaza-stage.immersive .plaza-dress { bottom: calc(176px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .plaza-stage.immersive .plaza-dress { bottom: 10px; }
 }
