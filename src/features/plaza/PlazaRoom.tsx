@@ -1,0 +1,302 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabase } from "@/lib/supabase/client";
+import Joystick from "./Joystick";
+import { colorFor, drawAvatar, drawGround, drawTrees, moveWithin, SPEED, spawnPoint, WORLD } from "./world";
+
+interface Avatar { nick: string; color: string; x: number; y: number; tx: number; ty: number; dir: number }
+interface Meta { nick: string; color: string; x: number; y: number }
+interface ChatLine { id: number; nick: string; text: string; sys?: boolean; at: number }
+
+const CHANNEL = "plaza:main";
+const SEND_EVERY = 110; // 위치 전송 간격(ms)
+const CHAT_MAX = 100;
+const FADE_AFTER = 12_000;
+const KEYS: Record<string, [number, number]> = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+};
+
+let lineId = 0;
+
+export default function PlazaRoom({
+  userId, nick, immersive, onExit,
+}: { userId: string; nick: string; immersive: boolean; onExit: () => void }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const stick = useRef({ x: 0, y: 0 });
+  const typingRef = useRef(false);
+  const sendChat = useRef<(text: string) => void>(() => {});
+
+  const [status, setStatus] = useState<"connecting" | "on" | "error">("connecting");
+  const [count, setCount] = useState(1);
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+
+  function openChat() {
+    typingRef.current = true;
+    setTyping(true);
+  }
+  function closeChat() {
+    typingRef.current = false;
+    setTyping(false);
+    setDraft("");
+    input.current?.blur();
+  }
+  function push(line: Omit<ChatLine, "id" | "at">) {
+    setLines((ls) => [...ls.slice(-29), { ...line, id: ++lineId, at: Date.now() }]);
+  }
+
+  // 오래된 채팅을 흐리게 하려고 1초마다 시계를 갱신
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // 실시간 연결 + 게임 루프
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    const key = `${userId}:${Math.random().toString(36).slice(2, 8)}`;
+    const color = colorFor(userId);
+    const me = { ...spawnPoint(), dir: Math.PI / 2 };
+    const others = new Map<string, Avatar>();
+    const held = new Set<string>();
+    let synced = false;
+    let joined = false;
+    let lastSent = 0;
+    let movedSinceSend = false;
+    let lastChat = 0;
+
+    const ch: RealtimeChannel = sb.channel(CHANNEL, {
+      config: { broadcast: { self: false }, presence: { key } },
+    });
+
+    const sendPos = () => {
+      if (!joined) return;
+      ch.send({ type: "broadcast", event: "move", payload: { k: key, x: Math.round(me.x), y: Math.round(me.y), d: +me.dir.toFixed(2) } });
+      lastSent = performance.now();
+      movedSinceSend = false;
+    };
+
+    sendChat.current = (raw: string) => {
+      const text = raw.trim().slice(0, CHAT_MAX);
+      if (!text || !joined) return;
+      if (Date.now() - lastChat < 600) return; // 도배 방지
+      lastChat = Date.now();
+      ch.send({ type: "broadcast", event: "chat", payload: { k: key, nick, text } });
+      push({ nick, text });
+    };
+
+    const upsert = (k: string, m: Meta) => {
+      const a = others.get(k);
+      if (a) {
+        a.nick = m.nick;
+        return;
+      }
+      others.set(k, { nick: m.nick, color: m.color, x: m.x, y: m.y, tx: m.x, ty: m.y, dir: Math.PI / 2 });
+    };
+
+    ch.on("presence", { event: "sync" }, () => {
+      const state = ch.presenceState<Meta>();
+      for (const k of others.keys()) if (!state[k]) others.delete(k);
+      for (const [k, metas] of Object.entries(state)) if (k !== key && metas[0]) upsert(k, metas[0]);
+      setCount(Object.keys(state).length);
+      synced = true;
+    });
+    ch.on("presence", { event: "join" }, ({ key: k, newPresences }) => {
+      if (k === key) return;
+      const m = newPresences[0] as unknown as Meta | undefined;
+      if (!m) return;
+      upsert(k, m);
+      if (synced) {
+        push({ nick: "", text: `${m.nick}님이 들어왔어요`, sys: true });
+        sendPos(); // 새로 온 사람에게 내 위치를 알려 줘요
+      }
+    });
+    ch.on("presence", { event: "leave" }, ({ key: k, leftPresences }) => {
+      if (k === key) return;
+      const m = leftPresences[0] as unknown as Meta | undefined;
+      others.delete(k);
+      if (synced && m) push({ nick: "", text: `${m.nick}님이 나갔어요`, sys: true });
+    });
+    ch.on("broadcast", { event: "move" }, ({ payload }) => {
+      const a = others.get(payload.k);
+      if (!a) return;
+      a.tx = Number(payload.x) || a.tx;
+      a.ty = Number(payload.y) || a.ty;
+      a.dir = Number(payload.d) || 0;
+    });
+    ch.on("broadcast", { event: "chat" }, ({ payload }) => {
+      const text = String(payload.text ?? "").slice(0, CHAT_MAX);
+      if (text) push({ nick: String(payload.nick ?? "?").slice(0, 12), text });
+    });
+    ch.subscribe(async (s) => {
+      if (s === "SUBSCRIBED") {
+        joined = true;
+        await ch.track({ nick, color, x: Math.round(me.x), y: Math.round(me.y) } satisfies Meta);
+        setStatus("on");
+        sendPos();
+      } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") {
+        setStatus("error");
+      }
+    });
+
+    // 키보드: 방향키 이동, 엔터 채팅
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (typingRef.current) return; // 입력창이 직접 처리
+      if (e.key in KEYS) {
+        held.add(e.key);
+        e.preventDefault();
+      } else if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        openChat();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => held.delete(e.key);
+    const onBlur = () => held.clear();
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+
+    // 화면 크기 맞추기
+    const cv = canvas.current!;
+    const g = cv.getContext("2d")!;
+    let vw = 0, vh = 0, dpr = 1;
+    const fit = () => {
+      const r = stage.current!.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      vw = r.width;
+      vh = r.height;
+      cv.width = Math.round(vw * dpr);
+      cv.height = Math.round(vh * dpr);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(stage.current!);
+
+    let raf = 0;
+    let last = performance.now();
+    const frame = (t: number) => {
+      const dt = Math.min((t - last) / 1000, 0.05);
+      last = t;
+
+      // 입력 → 내 캐릭터 이동
+      let ix = stick.current.x, iy = stick.current.y;
+      if (!typingRef.current) for (const k of held) { ix += KEYS[k][0]; iy += KEYS[k][1]; }
+      const len = Math.hypot(ix, iy);
+      if (len > 0.01) {
+        const s = Math.min(len, 1) / len;
+        const next = moveWithin(me.x, me.y, ix * s * SPEED * dt, iy * s * SPEED * dt);
+        if (next.x !== me.x || next.y !== me.y) movedSinceSend = true;
+        me.x = next.x;
+        me.y = next.y;
+        me.dir = Math.atan2(iy, ix);
+      }
+      if (movedSinceSend && t - lastSent > SEND_EVERY) sendPos();
+
+      // 다른 사람은 받은 위치까지 부드럽게
+      const k = Math.min(1, dt * 12);
+      for (const a of others.values()) {
+        a.x += (a.tx - a.x) * k;
+        a.y += (a.ty - a.y) * k;
+      }
+
+      // 카메라: 작은 화면은 살짝 멀리서 봐요
+      const zoom = Math.max(0.7, Math.min(1, Math.min(vw, vh) / 560));
+      const sw = vw / zoom, sh = vh / zoom;
+      const cx = sw >= WORLD.w ? (WORLD.w - sw) / 2 : Math.max(0, Math.min(WORLD.w - sw, me.x - sw / 2));
+      const cy = sh >= WORLD.h ? (WORLD.h - sh) / 2 : Math.max(0, Math.min(WORLD.h - sh, me.y - sh / 2));
+
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = "#6f8f55";
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.setTransform(dpr * zoom, 0, 0, dpr * zoom, -cx * dpr * zoom, -cy * dpr * zoom);
+      drawGround(g);
+      const all = [...others.values()].map((a) => ({ a, me: false }));
+      all.push({ a: { ...me, nick, color, tx: me.x, ty: me.y }, me: true });
+      all.sort((p, q) => p.a.y - q.a.y);
+      for (const { a, me: mine } of all) drawAvatar(g, a, mine);
+      drawTrees(g);
+
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      sendChat.current = () => {};
+      sb.removeChannel(ch);
+    };
+  }, [userId, nick]);
+
+  return (
+    <div ref={stage} className={`plaza-stage${immersive ? " immersive" : ""}`}>
+      <canvas ref={canvas} className="plaza-canvas" />
+
+      <ul className="plaza-log" aria-live="polite">
+        {lines.slice(-8).map((l) => (
+          <li key={l.id} className={`${l.sys ? "sys" : ""}${!typing && now - l.at > FADE_AFTER ? " old" : ""}`}>
+            {l.sys ? l.text : <><b>{l.nick}</b> {l.text}</>}
+          </li>
+        ))}
+      </ul>
+
+      <div className="plaza-top">
+        <span className="plaza-count" title="지금 마당에 있는 사람">👥 {count}</span>
+        <button type="button" className="plaza-exit" onClick={onExit}>나가기</button>
+      </div>
+
+      {status !== "on" && (
+        <div className="plaza-status">
+          {status === "connecting" ? "마당에 들어가는 중…" : "연결이 안 돼요. 나갔다가 다시 들어와 주세요."}
+        </div>
+      )}
+
+      {typing ? (
+        <form
+          className="plaza-chat"
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendChat.current(draft);
+            closeChat();
+          }}
+        >
+          <input
+            ref={input}
+            autoFocus
+            value={draft}
+            maxLength={CHAT_MAX}
+            placeholder="할 말을 쓰고 엔터 (Esc 취소)"
+            enterKeyHint="send"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeChat();
+            }}
+            onBlur={() => !draft && closeChat()}
+          />
+          <button type="submit" className="only-touch">보내기</button>
+        </form>
+      ) : (
+        <p className="plaza-help only-mouse">방향키로 움직이고, 엔터로 채팅해요</p>
+      )}
+
+      {immersive && (
+        <>
+          <Joystick vec={stick} />
+          {!typing && (
+            <button type="button" className="plaza-talk" onClick={openChat}>💬 말하기</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

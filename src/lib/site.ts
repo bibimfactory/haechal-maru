@@ -9,7 +9,7 @@ export const site = {
   sections: {
     tools: { label: "자투리", href: "/tools", description: "자투리 시간에 쓰는 작은 도구" },
     games: { label: "하루노리", href: "/games", description: "하루 한 판, 가볍게 노는 게임" },
-    plaza: { label: "어우러마당", href: "/plaza", description: "다 같이 모이는 광장 (준비 중)" },
+    plaza: { label: "어우러마당", href: "/plaza", description: "다 같이 모여 걷고 수다 떠는 광장" },
   },
 } as const;
 
@@ -20,6 +20,6 @@ export const features = {
   auth: supabaseEnabled,
   comments: supabaseEnabled,
   ranking: supabaseEnabled,
-  /** 실시간 광장 (4단계) */
-  plaza: false,
+  /** 실시간 광장. Supabase Realtime 을 써서 로그인과 같이 켜져요. */
+  plaza: supabaseEnabled,
 } as const;
