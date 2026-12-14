@@ -32,8 +32,9 @@ const BUBBLE_PREF = "plaza-bubbles";
 let lineId = 0;
 
 export default function PlazaRoom({
-  userId, nick, immersive, onExit,
-}: { userId: string; nick: string; immersive: boolean; onExit: () => void }) {
+  userId, nick, avatar, immersive, onExit,
+}: { userId: string; nick: string; avatar: AvatarConfig; immersive: boolean; onExit: () => void }) {
+  const avatarKey = JSON.stringify(avatar);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -98,7 +99,7 @@ export default function PlazaRoom({
     if (!sb) return;
     const key = `${userId}:${Math.random().toString(36).slice(2, 8)}`;
     const color = colorFor(userId);
-    const myAv = defaultAvatar(userId);
+    const myAv = sanitizeAvatar(JSON.parse(avatarKey), defaultAvatar(userId));
     const me = { ...spawnPoint(), dir: Math.PI / 2, walk: 0, moving: false };
     loadAvatarParts().catch(() => {}); // 못 불러오면 동그라미로 그려요
     const others = new Map<string, Avatar>();
@@ -324,7 +325,7 @@ export default function PlazaRoom({
       sendEmote.current = () => {};
       sb.removeChannel(ch);
     };
-  }, [userId, nick]);
+  }, [userId, nick, avatarKey]);
 
   return (
     <div ref={stage} className={`plaza-stage${immersive ? " immersive" : ""}`}>

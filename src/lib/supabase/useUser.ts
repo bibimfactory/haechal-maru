@@ -19,6 +19,8 @@ export interface Profile {
   id: string;
   nickname: string;
   role: Role;
+  /** 마당 캐릭터 꾸미기 설정 (없으면 자동으로 정해진 모습) */
+  avatar: unknown;
 }
 
 interface AuthState {
@@ -43,7 +45,7 @@ function set(next: Partial<AuthState>) {
 async function loadUser(user: User | null) {
   const sb = getSupabase();
   if (!sb || !user) return set({ user: null, profile: null, loading: false });
-  const { data } = await sb.from("profiles").select("id, nickname, role").eq("id", user.id).maybeSingle();
+  const { data } = await sb.from("profiles").select("id, nickname, role, avatar").eq("id", user.id).maybeSingle();
   set({ user, profile: data ?? null, loading: false });
 }
 

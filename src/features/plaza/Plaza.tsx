@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { features } from "@/lib/site";
 import { useUser } from "@/lib/supabase/useUser";
 import PlazaRoom from "./PlazaRoom";
+import { defaultAvatar, sanitizeAvatar } from "./avatar";
 
 function isTouch() {
   return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -50,12 +51,13 @@ export default function Plaza() {
   const nick = profile?.nickname ?? "손님";
 
   if (inside) {
-    return <PlazaRoom userId={user.id} nick={nick} immersive={immersive} onExit={exit} />;
+    const avatar = sanitizeAvatar(profile?.avatar, defaultAvatar(user.id));
+    return <PlazaRoom userId={user.id} nick={nick} avatar={avatar} immersive={immersive} onExit={exit} />;
   }
 
   return (
     <div className="panel plaza-gate">
-      <p><b>{nick}</b>님, 어서 오세요.</p>
+      <p><b>{nick}</b>님, 어서 오세요. <Link href="/me">캐릭터 꾸미기</Link></p>
       <button type="button" className="plaza-enter" onClick={enter}>마당 입장하기</button>
       <p className="hint">
         <span className="only-mouse">방향키로 걷고, 엔터를 눌러 채팅해요.</span>

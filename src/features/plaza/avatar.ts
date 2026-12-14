@@ -44,7 +44,7 @@ export function defaultAvatar(userId: string): AvatarConfig {
   let h = hash(userId);
   const pick = (n: number) => {
     const v = h % n;
-    h = Math.floor(h / n) ^ hash(String(h));
+    h = (Math.floor(h / n) ^ hash(String(h))) >>> 0;
     return v;
   };
   return {
@@ -103,6 +103,17 @@ export function loadAvatarParts(): Promise<void> {
     });
   }
   return loading;
+}
+
+/** 꾸미기 화면용 목록: 부위별 아이템 이름과 팔레트. 파츠를 아직 못 불러왔으면 null */
+export function avatarCatalog() {
+  if (!manifest) return null;
+  const bySlot = (slot: keyof typeof ITEMS_BY_SLOT) =>
+    ITEMS_BY_SLOT[slot].map((id) => ({ id, name: manifest!.items.find((it) => it.id === id)?.name ?? id }));
+  return {
+    hair: bySlot("hair"), top: bySlot("top"), bottom: bySlot("bottom"), shoes: bySlot("shoes"),
+    palette: manifest.palette,
+  };
 }
 
 // ---------------------------------------------------------------- 색 입히기와 합성
