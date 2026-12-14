@@ -236,6 +236,40 @@ body.plaza-lock { overflow: hidden; overscroll-behavior: none; }
   padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.85);
   font-weight: 700; font-size: .88rem;
 }
+.plaza-pill {
+  font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer;
+  padding: 5px 12px; border-radius: 999px; border: none; background: rgba(255,255,255,.85); color: var(--text);
+}
+.plaza-pill[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.plaza-chat-close { background: rgba(43,36,32,.85) !important; padding: 0 14px !important; }
+.plaza-history {
+  position: absolute; top: 54px; left: 10px; bottom: 10px; width: min(92%, 380px);
+  display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+  background: rgba(255,255,255,.95); box-shadow: 0 4px 18px rgba(0,0,0,.2); z-index: 2;
+}
+.plaza-history-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px; border-bottom: 1px solid var(--line);
+}
+.plaza-log[hidden] { display: none; }
+.plaza-history-head button { font: inherit; border: none; background: none; color: var(--text); cursor: pointer; font-size: 1rem; padding: 2px 6px; }
+.plaza-history ul {
+  flex: 1; overflow-y: auto; margin: 0; padding: 8px 12px; list-style: none;
+  display: flex; flex-direction: column; gap: 4px; font-size: .92rem; line-height: 1.45;
+  overscroll-behavior: contain; touch-action: pan-y; user-select: text; -webkit-user-select: text;
+}
+.plaza-history li { word-break: break-all; }
+.plaza-history li b { color: var(--accent); margin-right: 2px; }
+.plaza-history li.sys { color: var(--muted); font-size: .84rem; }
+.plaza-history time { color: var(--muted); font-size: .75rem; margin-right: 6px; }
+.plaza-history-end { height: 1px; }
+/* 모바일은 조이스틱을 가리지 않게 */
+.plaza-stage.immersive .plaza-history { bottom: calc(176px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .plaza-stage.immersive .plaza-history { bottom: calc(136px + env(safe-area-inset-bottom)); }
+}
+/* 채팅 입력 중엔 기록창을 입력창 아래부터 */
+.plaza-stage.immersive:has(.plaza-chat) .plaza-history { top: 104px; }
 .plaza-exit {
   font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer;
   padding: 6px 14px; border-radius: 999px; border: none; background: rgba(43,36,32,.85); color: #fff;
