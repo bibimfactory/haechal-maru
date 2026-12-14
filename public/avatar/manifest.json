@@ -1,0 +1,242 @@
+{
+  "frame": {
+    "w": 64,
+    "h": 96,
+    "cols": 3,
+    "rows": 4,
+    "footX": 32,
+    "footY": 90
+  },
+  "palette": {
+    "skin": [
+      "#ffe3c8",
+      "#f6cfa9",
+      "#e8b88c",
+      "#cf9a70",
+      "#a87452",
+      "#7a5238"
+    ],
+    "hair": [
+      "#2b2420",
+      "#5a3a28",
+      "#8a5a32",
+      "#c08a4a",
+      "#e6c27a",
+      "#a8a8b0",
+      "#c0504d",
+      "#e58fb0",
+      "#5a78c8",
+      "#4f9a7a"
+    ],
+    "cloth": [
+      "#f4f1ea",
+      "#3a3a44",
+      "#c0504d",
+      "#e08a4a",
+      "#e6c25a",
+      "#7aa85a",
+      "#4f9a9a",
+      "#5a78c8",
+      "#8a66b8",
+      "#e58fb0",
+      "#8a5a32",
+      "#a8a8b0"
+    ]
+  },
+  "items": [
+    {
+      "id": "body-base",
+      "slot": "body",
+      "name": "기본 몸",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/body-base.tint.png",
+          "z": 20,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "face-smile",
+      "slot": "face",
+      "name": "방긋",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/face-smile.fixed.png",
+          "z": 60,
+          "tint": false
+        }
+      ]
+    },
+    {
+      "id": "hair-short",
+      "slot": "hair",
+      "name": "짧은 머리",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/hair-short.back.png",
+          "z": 10,
+          "tint": true
+        },
+        {
+          "file": "parts/hair-short.front.png",
+          "z": 70,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "hair-bob",
+      "slot": "hair",
+      "name": "단발",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/hair-bob.back.png",
+          "z": 10,
+          "tint": true
+        },
+        {
+          "file": "parts/hair-bob.front.png",
+          "z": 70,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "hair-long",
+      "slot": "hair",
+      "name": "긴 머리",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/hair-long.back.png",
+          "z": 10,
+          "tint": true
+        },
+        {
+          "file": "parts/hair-long.front.png",
+          "z": 70,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "top-tee",
+      "slot": "top",
+      "name": "반팔 티",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/top-tee.tint.png",
+          "z": 50,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "top-hood",
+      "slot": "top",
+      "name": "후드",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/top-hood.tint.png",
+          "z": 50,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "top-jeogori",
+      "slot": "top",
+      "name": "저고리",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/top-jeogori.tint.png",
+          "z": 50,
+          "tint": true
+        },
+        {
+          "file": "parts/top-jeogori.fixed.png",
+          "z": 51,
+          "tint": false
+        }
+      ]
+    },
+    {
+      "id": "bottom-pants",
+      "slot": "bottom",
+      "name": "긴 바지",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/bottom-pants.tint.png",
+          "z": 40,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "bottom-shorts",
+      "slot": "bottom",
+      "name": "반바지",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/bottom-shorts.tint.png",
+          "z": 40,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "bottom-skirt",
+      "slot": "bottom",
+      "name": "치마",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/bottom-skirt.tint.png",
+          "z": 40,
+          "tint": true
+        }
+      ]
+    },
+    {
+      "id": "shoes-sneaker",
+      "slot": "shoes",
+      "name": "운동화",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/shoes-sneaker.tint.png",
+          "z": 30,
+          "tint": true
+        },
+        {
+          "file": "parts/shoes-sneaker.fixed.png",
+          "z": 31,
+          "tint": false
+        }
+      ]
+    },
+    {
+      "id": "shoes-gomusin",
+      "slot": "shoes",
+      "name": "고무신",
+      "author": "해찰마루",
+      "layers": [
+        {
+          "file": "parts/shoes-gomusin.tint.png",
+          "z": 30,
+          "tint": true
+        }
+      ]
+    }
+  ]
+}

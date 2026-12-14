@@ -1,3 +1,5 @@
+import { dirRow, drawSprite, FRAME } from "./avatar";
+
 /** 마당 지도: 크기, 장애물, 그리기. 모든 좌표는 지도 기준(px)이에요. */
 
 export const WORLD = { w: 1600, h: 1100 };
@@ -23,7 +25,7 @@ const benches: Rect[] = [
 
 /** 다음 위치로 갈 수 있으면 true */
 function free(x: number, y: number) {
-  if (x < RADIUS || y < RADIUS || x > WORLD.w - RADIUS || y > WORLD.h - RADIUS) return false;
+  if (x < RADIUS || y < 76 || x > WORLD.w - RADIUS || y > WORLD.h - RADIUS) return false;
   for (const t of trees) if (Math.hypot(x - t.x, y - t.y) < t.r * 0.55 + RADIUS) return false;
   const px = (x - pond.x) / (pond.rx + RADIUS * 0.6), py = (y - pond.y) / (pond.ry + RADIUS * 0.6);
   if (px * px + py * py < 1) return false;
@@ -155,28 +157,23 @@ export function colorFor(id: string) {
   return COLORS[Math.abs(h) % COLORS.length];
 }
 
+/** 캐릭터의 (x, y) 는 발 위치예요. 시트가 없으면(불러오는 중) 동그라미로 그려요. */
 export function drawAvatar(
   g: CanvasRenderingContext2D,
-  a: { x: number; y: number; color: string; nick: string; dir: number },
+  a: { x: number; y: number; color: string; nick: string; dir: number; sheet: CanvasImageSource | null; frame: number },
   me: boolean,
 ) {
-  g.fillStyle = "rgba(0,0,0,.18)";
+  const foot = a.y + 8;
+  g.fillStyle = "rgba(0,0,0,.2)";
   g.beginPath();
-  g.ellipse(a.x, a.y + RADIUS - 2, RADIUS * 0.9, 5, 0, 0, Math.PI * 2);
+  g.ellipse(a.x, foot, 15, 5, 0, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = a.color;
-  g.beginPath();
-  g.arc(a.x, a.y, RADIUS, 0, Math.PI * 2);
-  g.fill();
-  g.lineWidth = me ? 3 : 2;
-  g.strokeStyle = me ? "#2b2420" : "rgba(0,0,0,.35)";
-  g.stroke();
-  // 눈: 보는 방향으로 살짝
-  const ex = Math.cos(a.dir) * 4, ey = Math.sin(a.dir) * 3;
-  g.fillStyle = "#2b2420";
-  for (const s of [-1, 1]) {
+  if (a.sheet) {
+    drawSprite(g, a.sheet, a.x, foot, dirRow(a.dir), a.frame);
+  } else {
+    g.fillStyle = a.color;
     g.beginPath();
-    g.arc(a.x + ex + s * 5, a.y + ey - 3, 2.4, 0, Math.PI * 2);
+    g.arc(a.x, a.y - 12, RADIUS, 0, Math.PI * 2);
     g.fill();
   }
   g.font = "600 13px system-ui, sans-serif";
@@ -184,10 +181,15 @@ export function drawAvatar(
   const w = g.measureText(a.nick).width + 10;
   g.fillStyle = me ? "rgba(138,75,42,.9)" : "rgba(255,255,255,.85)";
   g.beginPath();
-  g.roundRect(a.x - w / 2, a.y + RADIUS + 4, w, 19, 9);
+  g.roundRect(a.x - w / 2, foot + 4, w, 19, 9);
   g.fill();
   g.fillStyle = me ? "#fff" : "#2b2420";
-  g.fillText(a.nick, a.x, a.y + RADIUS + 18);
+  g.fillText(a.nick, a.x, foot + 18);
+}
+
+/** 머리 꼭대기 바로 위 y (말풍선, 이모티콘 자리) */
+export function headTop(y: number) {
+  return y + 8 - FRAME.footY + 10;
 }
 
 export const EMOTE_MS = 2200;
