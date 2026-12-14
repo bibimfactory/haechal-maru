@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
-import { useUser } from "@/lib/supabase/useUser";
+import { hasRole, useUser } from "@/lib/supabase/useUser";
 import type { Category } from "@/registry/types";
 
 interface CommentRow {
@@ -18,7 +18,7 @@ interface CommentRow {
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" });
 
 export default function Comments({ category, slug }: { category: Category; slug: string }) {
-  const { user } = useUser();
+  const { user, profile } = useUser();
   const pathname = usePathname();
   const [rows, setRows] = useState<CommentRow[]>([]);
   const [body, setBody] = useState("");
@@ -80,7 +80,7 @@ export default function Comments({ category, slug }: { category: Category; slug:
             <div className="comment-meta">
               <b>{c.profiles?.nickname ?? "알 수 없음"}</b>
               <span>{timeFormat.format(new Date(c.created_at))}</span>
-              {user?.id === c.user_id && <button className="link-btn" onClick={() => remove(c.id)}>삭제</button>}
+              {(user?.id === c.user_id || hasRole(profile, "staff")) && <button className="link-btn" onClick={() => remove(c.id)}>삭제</button>}
             </div>
             <p>{c.body}</p>
           </li>

@@ -4,9 +4,21 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "./client";
 
+/** 회원 등급: 일반 < 운영진 < 마스터 */
+export type Role = "user" | "staff" | "master";
+
+export const ROLE_LABEL: Record<Role, string> = { user: "일반", staff: "운영진", master: "마스터" };
+const RANK: Record<Role, number> = { user: 1, staff: 2, master: 3 };
+
+/** 이 프로필이 min 등급 이상인지 (화면 표시용. 실제 권한은 DB가 확인해요) */
+export function hasRole(profile: Profile | null, min: Role) {
+  return !!profile && RANK[profile.role] >= RANK[min];
+}
+
 export interface Profile {
   id: string;
   nickname: string;
+  role: Role;
 }
 
 interface AuthState {
@@ -31,7 +43,7 @@ function set(next: Partial<AuthState>) {
 async function loadUser(user: User | null) {
   const sb = getSupabase();
   if (!sb || !user) return set({ user: null, profile: null, loading: false });
-  const { data } = await sb.from("profiles").select("id, nickname").eq("id", user.id).maybeSingle();
+  const { data } = await sb.from("profiles").select("id, nickname, role").eq("id", user.id).maybeSingle();
   set({ user, profile: data ?? null, loading: false });
 }
 
