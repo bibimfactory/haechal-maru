@@ -189,3 +189,60 @@ export function drawAvatar(
   g.fillStyle = me ? "#fff" : "#2b2420";
   g.fillText(a.nick, a.x, a.y + RADIUS + 18);
 }
+
+export const EMOTE_MS = 2200;
+
+/** 글자를 maxW 폭에 맞춰 줄바꿈. 최대 3줄, 넘치면 … */
+function wrap(g: CanvasRenderingContext2D, text: string, maxW: number) {
+  const out: string[] = [];
+  let line = "";
+  for (const ch of text) {
+    if (g.measureText(line + ch).width > maxW) {
+      out.push(line);
+      line = ch.trim() ? ch : "";
+      if (out.length === 3) break;
+    } else line += ch;
+  }
+  if (out.length < 3 && line) out.push(line);
+  else if (out.length === 3 && (line || out.join("").length < [...text].length)) {
+    out[2] = out[2].slice(0, -1) + "…";
+  }
+  return out;
+}
+
+/** (x, bottom) 위에 말풍선을 그리고, 그 위쪽 y 를 돌려줘요 */
+export function drawBubble(g: CanvasRenderingContext2D, x: number, bottom: number, text: string) {
+  g.font = "500 13px system-ui, sans-serif";
+  const lines = wrap(g, text, 170);
+  const lh = 17;
+  const w = Math.max(...lines.map((l) => g.measureText(l).width)) + 18;
+  const h = lines.length * lh + 10;
+  const top = bottom - 8 - h;
+  g.fillStyle = "rgba(255,255,255,.96)";
+  g.strokeStyle = "rgba(43,36,32,.25)";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.roundRect(x - w / 2, top, w, h, 10);
+  g.moveTo(x - 6, top + h);
+  g.lineTo(x, top + h + 7);
+  g.lineTo(x + 6, top + h);
+  g.fill();
+  g.stroke();
+  // 꼬리와 몸통 사이 선 지우기
+  g.fillRect(x - 5, top + h - 2, 10, 3);
+  g.fillStyle = "#2b2420";
+  g.textAlign = "center";
+  lines.forEach((l, i) => g.fillText(l, x, top + 5 + lh * (i + 1) - 4));
+  return top - 2;
+}
+
+/** 이모티콘이 위로 떠오르며 사라져요. p 는 0~1 진행도 */
+export function drawEmote(g: CanvasRenderingContext2D, x: number, bottom: number, e: string, p: number) {
+  const pop = p < 0.15 ? 0.6 + (p / 0.15) * 0.5 : 1.1 - Math.min(0.1, (p - 0.15) * 0.5);
+  g.save();
+  g.globalAlpha = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
+  g.font = `${Math.round(30 * pop)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  g.textAlign = "center";
+  g.fillText(e, x, bottom - 4 - p * 26);
+  g.restore();
+}
