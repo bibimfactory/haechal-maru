@@ -19,8 +19,15 @@ const SLOTS: { slot: ItemSlot; label: string; color: keyof AvatarConfig; palette
 const TURN = [DIR.down, DIR.left, DIR.up, DIR.right];
 const SCALE = 3;
 
-/** 내 정보 > 캐릭터 꾸미기: 부위와 색을 고르면 미리보기가 바로 바뀌고, 저장하면 마당에 반영돼요 */
-export default function AvatarEditor() {
+/**
+ * 캐릭터 꾸미기: 부위와 색을 고르면 미리보기가 바로 바뀌고, 저장하면 마당에 반영돼요.
+ * 내 정보 페이지에서 쓰고, 마당 안에서는 inPlaza 로 창처럼 띄워요.
+ */
+export default function AvatarEditor({ inPlaza = false, onClose, onSaved }: {
+  inPlaza?: boolean;
+  onClose?: () => void;
+  onSaved?: (cfg: AvatarConfig) => void;
+} = {}) {
   const { user, profile, setProfile } = useUser();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
@@ -80,7 +87,8 @@ export default function AvatarEditor() {
     setSaving(false);
     if (error || !data?.length) return setMessage("저장하지 못했어요. 잠시 후 다시 해 주세요.");
     setProfile({ ...profile, avatar: cfg });
-    setMessage("저장했어요! 마당에 다시 들어가면 바뀐 모습으로 보여요.");
+    onSaved?.(cfg);
+    setMessage(inPlaza ? "저장했어요! 마당에 바로 바뀌었어요." : "저장했어요! 마당에 다시 들어가면 바뀐 모습으로 보여요.");
   };
 
   const randomize = () => {
@@ -89,8 +97,11 @@ export default function AvatarEditor() {
   };
 
   return (
-    <section className="panel avatar-editor">
-      <h2>캐릭터 꾸미기</h2>
+    <section className={inPlaza ? "avatar-editor in-plaza" : "panel avatar-editor"} role={inPlaza ? "dialog" : undefined} aria-label="캐릭터 꾸미기">
+      <div className="avatar-editor-head">
+        <h2>캐릭터 꾸미기</h2>
+        {onClose && <button type="button" className="avatar-editor-close" onClick={onClose} aria-label="꾸미기 닫기">✕</button>}
+      </div>
       {failed && <p className="hint">캐릭터 그림을 불러오지 못했어요. 새로고침해 주세요.</p>}
       {!failed && (!catalog || !cfg) && <p className="hint">불러오는 중…</p>}
       {catalog && cfg && (
@@ -143,7 +154,7 @@ export default function AvatarEditor() {
             <div className="row">
               <button type="button" onClick={save} disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
               <button type="button" className="btn-ghost" onClick={randomize}>아무거나</button>
-              <Link href="/plaza" className="btn-ghost">마당 가기</Link>
+              {!inPlaza && <Link href="/plaza" className="btn-ghost">마당 가기</Link>}
             </div>
             {message && <p className="hint">{message}</p>}
           </div>

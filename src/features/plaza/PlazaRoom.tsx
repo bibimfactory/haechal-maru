@@ -7,6 +7,7 @@ import Joystick from "./Joystick";
 import {
   colorFor, drawAvatar, drawBubble, drawEmote, drawGround, EMOTE_MS, headTop, moveWithin, sceneObjects, SPEED, spawnPoint, WORLD,
 } from "./world";
+import AvatarEditor from "./AvatarEditor";
 import { avatarSheet, defaultAvatar, loadAvatarParts, sanitizeAvatar, walkFrame, type AvatarConfig } from "./avatar";
 
 interface Avatar {
@@ -35,6 +36,11 @@ export default function PlazaRoom({
   userId, nick, avatar, immersive, onExit,
 }: { userId: string; nick: string; avatar: AvatarConfig; immersive: boolean; onExit: () => void }) {
   const avatarKey = JSON.stringify(avatar);
+  /** 내 모습. 마당 안에서 꾸미면 다시 접속하지 않고 바로 바꿔요 */
+  const avRef = useRef(avatar);
+  const retrack = useRef<() => void>(() => {});
+  const dressingRef = useRef(false);
+  const [dressing, setDressing] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -68,6 +74,23 @@ export default function PlazaRoom({
     localStorage.setItem(BUBBLE_PREF, on ? "on" : "off");
   }
 
+  function changeAvatar(cfg: AvatarConfig) {
+    if (JSON.stringify(cfg) === JSON.stringify(avRef.current)) return;
+    avRef.current = cfg;
+    retrack.current();
+  }
+  useEffect(() => {
+    changeAvatar(JSON.parse(avatarKey));
+  }, [avatarKey]);
+  function setDress(on: boolean) {
+    dressingRef.current = on;
+    setDressing(on);
+    if (on) {
+      setHistory(false);
+      setPalette(false);
+    }
+  }
+
   function openChat() {
     typingRef.current = true;
     setTyping(true);
@@ -99,7 +122,6 @@ export default function PlazaRoom({
     if (!sb) return;
     const key = `${userId}:${Math.random().toString(36).slice(2, 8)}`;
     const color = colorFor(userId);
-    const myAv = sanitizeAvatar(JSON.parse(avatarKey), defaultAvatar(userId));
     const me = { ...spawnPoint(), dir: Math.PI / 2, walk: 0, moving: false };
     loadAvatarParts().catch(() => {}); // 못 불러오면 동그라미로 그려요
     const others = new Map<string, Avatar>();
@@ -145,33 +167,36 @@ export default function PlazaRoom({
 
     const upsert = (k: string, m: Meta) => {
       const a = others.get(k);
+      const av = sanitizeAvatar(m.av, defaultAvatar(k.split(":")[0]));
       if (a) {
         a.nick = m.nick;
+        a.av = av; // 마당 안에서 옷을 바꾸면 다시 track 해서 알려 줘요
         return;
       }
-      const av = sanitizeAvatar(m.av, defaultAvatar(k.split(":")[0]));
       others.set(k, { nick: m.nick, color: m.color, x: m.x, y: m.y, tx: m.x, ty: m.y, dir: Math.PI / 2, av, walk: 0, moving: false });
     };
 
     ch.on("presence", { event: "sync" }, () => {
       const state = ch.presenceState<Meta>();
       for (const k of others.keys()) if (!state[k]) others.delete(k);
-      for (const [k, metas] of Object.entries(state)) if (k !== key && metas[0]) upsert(k, metas[0]);
+      // 다시 track 하면 잠깐 옛 정보와 새 정보가 같이 있어서, 마지막(최신) 것을 써요
+      for (const [k, metas] of Object.entries(state)) if (k !== key && metas.length) upsert(k, metas[metas.length - 1]);
       setCount(Object.keys(state).length);
       synced = true;
     });
-    ch.on("presence", { event: "join" }, ({ key: k, newPresences }) => {
+    ch.on("presence", { event: "join" }, ({ key: k, currentPresences, newPresences }) => {
       if (k === key) return;
       const m = newPresences[0] as unknown as Meta | undefined;
       if (!m) return;
       upsert(k, m);
+      if (currentPresences.length) return; // 이미 있던 사람이 옷만 바꾼 것
       if (synced) {
         push({ nick: "", text: `${m.nick}님이 들어왔어요`, sys: true });
         sendPos(); // 새로 온 사람에게 내 위치를 알려 줘요
       }
     });
-    ch.on("presence", { event: "leave" }, ({ key: k, leftPresences }) => {
-      if (k === key) return;
+    ch.on("presence", { event: "leave" }, ({ key: k, currentPresences, leftPresences }) => {
+      if (k === key || currentPresences.length) return; // 남은 정보가 있으면 옷만 바꾼 것
       const m = leftPresences[0] as unknown as Meta | undefined;
       others.delete(k);
       if (synced && m) push({ nick: "", text: `${m.nick}님이 나갔어요`, sys: true });
@@ -193,10 +218,15 @@ export default function PlazaRoom({
       const e = String(payload.e ?? "");
       if (EMOTES.includes(e) && others.has(payload.k)) emoted.set(payload.k, { e, at: performance.now() });
     });
+    const trackMe = () =>
+      ch.track({ nick, color, x: Math.round(me.x), y: Math.round(me.y), av: avRef.current } satisfies Meta);
+    retrack.current = () => {
+      if (joined) trackMe().catch(() => {});
+    };
     ch.subscribe(async (s) => {
       if (s === "SUBSCRIBED") {
         joined = true;
-        await ch.track({ nick, color, x: Math.round(me.x), y: Math.round(me.y), av: myAv } satisfies Meta);
+        await trackMe();
         setStatus("on");
         sendPos();
       } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") {
@@ -206,7 +236,8 @@ export default function PlazaRoom({
 
     // 키보드: 방향키 이동, 엔터 채팅
     const onKeyDown = (e: KeyboardEvent) => {
-      if (typingRef.current) return; // 입력창이 직접 처리
+      if (dressingRef.current && e.key === "Escape") setDress(false);
+      if (typingRef.current || dressingRef.current) return; // 입력창, 꾸미기 창이 직접 처리
       if (e.key === "Escape") {
         setHistory(false);
         setPalette(false);
@@ -254,6 +285,7 @@ export default function PlazaRoom({
 
       // 입력 → 내 캐릭터 이동
       let ix = stick.current.x, iy = stick.current.y;
+      if (dressingRef.current) held.clear();
       if (!typingRef.current) for (const k of held) { ix += KEYS[k][0]; iy += KEYS[k][1]; }
       const len = Math.hypot(ix, iy);
       me.moving = false;
@@ -293,7 +325,7 @@ export default function PlazaRoom({
       g.imageSmoothingEnabled = false; // 도트가 뭉개지지 않게
       drawGround(g);
       const all = [...others.entries()].map(([k, a]) => ({ k, a, me: false }));
-      all.push({ k: "me", a: { ...me, nick, color, tx: me.x, ty: me.y, av: myAv }, me: true });
+      all.push({ k: "me", a: { ...me, nick, color, tx: me.x, ty: me.y, av: avRef.current }, me: true });
       // 캐릭터와 사물을 발 위치 순서로: 나무 뒤로 가면 가려지고, 앞으로 오면 나무를 가려요
       const scene: { y: number; draw: () => void }[] = sceneObjects.map((o) => ({ y: o.y, draw: () => o.draw(g) }));
       for (const { a, me: mine } of all) {
@@ -323,6 +355,7 @@ export default function PlazaRoom({
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      retrack.current = () => {};
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
@@ -330,7 +363,7 @@ export default function PlazaRoom({
       sendEmote.current = () => {};
       sb.removeChannel(ch);
     };
-  }, [userId, nick, avatarKey]);
+  }, [userId, nick]);
 
   return (
     <div ref={stage} className={`plaza-stage${immersive ? " immersive" : ""}`}>
@@ -348,12 +381,21 @@ export default function PlazaRoom({
         <button type="button" className="plaza-pill bubble-toggle" onClick={toggleBubbles} aria-pressed={bubbles} title="캐릭터 위 말풍선 켜기/끄기">
           💭<span className="plaza-pill-label"> 말풍선</span>
         </button>
-        <button type="button" className="plaza-pill" onClick={() => setHistory((h) => !h)} aria-pressed={history}>
+        <button type="button" className="plaza-pill" onClick={() => { setDress(false); setHistory((h) => !h); }} aria-pressed={history}>
           📜 기록
+        </button>
+        <button type="button" className="plaza-pill" onClick={() => setDress(!dressingRef.current)} aria-pressed={dressing} aria-label="꾸미기" title="캐릭터 꾸미기">
+          👕<span className="plaza-pill-label"> 꾸미기</span>
         </button>
         <span className="plaza-count" title="지금 마당에 있는 사람">👥 {count}</span>
         <button type="button" className="plaza-exit" onClick={onExit}>나가기</button>
       </div>
+
+      {dressing && (
+        <div className="plaza-dress">
+          <AvatarEditor inPlaza onClose={() => setDress(false)} onSaved={changeAvatar} />
+        </div>
+      )}
 
       {history && (
         <div className="plaza-history" role="dialog" aria-label="채팅 기록">
