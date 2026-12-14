@@ -42,6 +42,7 @@ src/
 ## 로그인·댓글·랭킹 (Supabase)
 
 1. Supabase 프로젝트의 **SQL Editor** 에 `supabase/migrations/0001_init.sql` 을 붙여 넣고 실행해요.
+   이어서 `0002_roles.sql` 도 실행해요 (회원 등급: 일반, 운영진, 마스터). 맨 아래 이메일을 본인 것으로 바꿔서요.
 2. `.env.example` 의 두 값을 `.env.local` 과 Vercel 환경 변수에 넣어요.
 3. Supabase **Authentication > Sign In / Providers** 에서 Kakao, Google 을 켜요.
    카카오는 이메일을 받지 않으므로 **Allow users without an email** 을 켜요.

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
-import { useUser } from "@/lib/supabase/useUser";
+import { ROLE_LABEL, useUser } from "@/lib/supabase/useUser";
 
 export default function MyPage() {
   const { user, profile, loading, setProfile } = useUser();
@@ -39,6 +39,9 @@ export default function MyPage() {
 
   return (
     <div className="stack">
+      {profile && profile.role !== "user" && (
+        <p className="hint">등급: <b>{ROLE_LABEL[profile.role]}</b></p>
+      )}
       <label className="field">
         <span>닉네임</span>
         <input value={nickname} maxLength={12} onChange={(e) => setNickname(e.target.value)} />
