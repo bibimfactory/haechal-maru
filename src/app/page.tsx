@@ -12,18 +12,19 @@ export default function Home() {
         <p>{site.tagline}</p>
       </section>
 
-      <section>
+      {tools.enabled && <section>
         <h2><Link href={tools.href}>{tools.label}</Link> <small>{tools.description}</small></h2>
         <CardGrid category="tools" entries={listEntries("tools")} />
-      </section>
+      </section>}
 
-      <section>
+      {games.enabled && <section>
         <h2><Link href={games.href}>{games.label}</Link> <small>{games.description}</small></h2>
         <CardGrid category="games" entries={listEntries("games")} />
-      </section>
+      </section>}
 
       <section>
-        <h2>{plaza.label} <small>{plaza.description}</small></h2>
+        <h2><Link href={plaza.href}>{plaza.label}</Link> <small>{plaza.description}</small></h2>
+        <p><Link href={plaza.href} className="btn-ghost plaza-enter">마당 들어가기</Link></p>
       </section>
     </main>
   );

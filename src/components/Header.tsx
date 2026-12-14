@@ -3,14 +3,12 @@ import { features, site } from "@/lib/site";
 import AuthButton from "./auth/AuthButton";
 
 export default function Header() {
-  const { tools, games, plaza } = site.sections;
+  const sections = Object.values(site.sections).filter((s) => s.enabled);
   return (
     <header className="header">
       <Link href="/" className="logo">{site.name}</Link>
       <nav className="nav">
-        <Link href={tools.href}>{tools.label}</Link>
-        <Link href={games.href}>{games.label}</Link>
-        <Link href={plaza.href}>{plaza.label}</Link>
+        {sections.map((s) => <Link key={s.href} href={s.href}>{s.label}</Link>)}
       </nav>
       {features.auth && <AuthButton />}
     </header>
